@@ -17,7 +17,6 @@
       --accent-green: #10b981;
       --accent-blue: #3b82f6;
       --accent-red: #ef4444;
-      --accent-amber: #f59e0b;
     }
 
     * {
@@ -197,26 +196,15 @@
       transition: width 0.5s ease;
     }
 
-    .status-banner {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: var(--bg-sub);
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      margin-bottom: 16px;
-      font-size: 13px;
-    }
-
-    .status-banner span strong {
+    .pump-state-badge {
+      font-size: 12px;
       font-weight: 700;
+      color: var(--text-muted);
     }
 
-    .pump-on-text { color: var(--accent-green); }
-    .pump-off-text { color: var(--text-muted); }
-    .mode-auto-text { color: var(--accent-blue); }
-    .mode-manual-text { color: var(--accent-amber); }
+    .pump-state-badge.on {
+      color: var(--accent-green);
+    }
 
     .section-label {
       font-size: 12px;
@@ -229,7 +217,7 @@
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .chip-btn {
@@ -250,54 +238,45 @@
       color: #93c5fd;
     }
 
-    .btn-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .btn {
+    .btn-master {
+      width: 100%;
       border: none;
       border-radius: 12px;
-      padding: 14px 12px;
-      font-size: 14px;
-      font-weight: 600;
+      padding: 15px 14px;
+      font-size: 15px;
+      font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      transition: transform 0.1s ease, opacity 0.2s ease;
-    }
-
-    .btn:active {
-      transform: scale(0.97);
-    }
-
-    .btn-start {
+      gap: 8px;
+      color: #fff;
       background: linear-gradient(135deg, #10b981, #059669);
-      color: #fff;
       box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+      transition: transform 0.1s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .btn-stop {
+    .btn-master:active {
+      transform: scale(0.98);
+    }
+
+    .btn-master.running {
       background: linear-gradient(135deg, #ef4444, #dc2626);
-      color: #fff;
       box-shadow: 0 4px 14px rgba(239, 68, 68, 0.3);
     }
 
-    .btn-mode {
-      background: var(--bg-sub);
-      color: var(--text-main);
-      border: 1px solid var(--border);
-      font-size: 13px;
-      padding: 11px;
+    .log-wrap {
+      background: rgba(17, 24, 39, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 14px;
+      padding: 11px 16px;
+      transition: all 0.2s ease;
     }
 
-    .btn-mode.active-mode {
-      background: rgba(59, 130, 246, 0.2);
-      border-color: var(--accent-blue);
-      color: #93c5fd;
+    .log-wrap.open {
+      background: var(--bg-card);
+      border-color: var(--border);
+      padding: 14px 18px;
     }
 
     .log-header {
@@ -307,26 +286,46 @@
       cursor: pointer;
     }
 
+    .log-title-muted {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
     .log-toggle {
       font-size: 12px;
-      color: var(--accent-blue);
-      background: none;
-      border: none;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 8px;
       cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .log-toggle:hover {
+      color: var(--text-main);
+      border-color: rgba(59, 130, 246, 0.4);
     }
 
     .log-box {
+      display: none;
       margin-top: 12px;
       background: #060911;
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 12px;
-      height: 110px;
+      height: 120px;
       overflow-y: auto;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11.5px;
       line-height: 1.55;
       color: #94a3b8;
+    }
+
+    .log-wrap.open .log-box {
+      display: block;
     }
 
     .log-box div {
@@ -452,14 +451,10 @@
   <div class="card">
     <div class="card-header">
       <span class="card-title">Điều khiển máy bơm R385</span>
+      <span id="pumpText" class="pump-state-badge">ĐANG TẮT</span>
     </div>
 
-    <div class="status-banner">
-      <span>Bơm: <strong id="pumpText" class="pump-off-text">ĐANG TẮT</strong></span>
-      <span>Chế độ: <strong id="modeText" class="mode-auto-text">TỰ ĐỘNG</strong></span>
-    </div>
-
-    <span class="section-label">Chọn thời gian tưới thủ công:</span>
+    <span class="section-label">Thời gian tưới:</span>
     <div class="duration-chips">
       <button class="chip-btn" onclick="selectDuration(5, this)">5 giây</button>
       <button class="chip-btn active" onclick="selectDuration(10, this)">10 giây</button>
@@ -467,21 +462,13 @@
       <button class="chip-btn" onclick="selectDuration(30, this)">30 giây</button>
     </div>
 
-    <div class="btn-grid" style="margin-bottom: 10px;">
-      <button class="btn btn-start" onclick="turnOnPump()">▶ BẬT BƠM NGAY</button>
-      <button class="btn btn-stop" onclick="turnOffPump()">■ TẮT BƠM</button>
-    </div>
-
-    <div class="btn-grid">
-      <button id="btnAuto" class="btn btn-mode active-mode" onclick="setMode(true)">Chế độ Tự động</button>
-      <button id="btnManual" class="btn btn-mode" onclick="setMode(false)">Chế độ Thủ công</button>
-    </div>
+    <button id="masterBtn" class="btn-master" onclick="togglePump()">▶ TƯỚI CÂY (10s)</button>
   </div>
 
-  <div class="card" style="padding: 14px 18px;">
+  <div id="logWrap" class="log-wrap">
     <div class="log-header" onclick="toggleLog()">
-      <span class="card-title">Nhật ký tín hiệu</span>
-      <button id="logToggleBtn" class="log-toggle">Thu gọn</button>
+      <span class="log-title-muted">Nhật ký tín hiệu (<span id="logCount">0</span>)</span>
+      <button id="logToggleBtn" class="log-toggle" type="button">Mở nhật ký</button>
     </div>
     <div id="logBox" class="log-box"></div>
   </div>
@@ -499,6 +486,10 @@
 
   let client = null;
   let selectedDuration = 10;
+  let isPumping = false;
+  let remainingSec = 0;
+  let countdownTimer = null;
+  let logCount = 0;
 
   function addLog(msg) {
     const box = document.getElementById("logBox");
@@ -506,23 +497,72 @@
     const line = document.createElement("div");
     line.textContent = `[${time}] ${msg}`;
     box.prepend(line);
+    logCount++;
+    document.getElementById("logCount").textContent = logCount;
   }
 
   function selectDuration(sec, el) {
+    if (isPumping) return;
     selectedDuration = sec;
     document.querySelectorAll(".chip-btn").forEach(b => b.classList.remove("active"));
     el.classList.add("active");
+    renderPumpUI();
   }
 
   function toggleLog() {
-    const box = document.getElementById("logBox");
+    const wrap = document.getElementById("logWrap");
     const btn = document.getElementById("logToggleBtn");
-    if (box.style.display === "none") {
-      box.style.display = "block";
-      btn.textContent = "Thu gọn";
+    const isOpen = wrap.classList.toggle("open");
+    btn.textContent = isOpen ? "Thu gọn" : "Mở nhật ký";
+  }
+
+  function renderPumpUI() {
+    const btn = document.getElementById("masterBtn");
+    const pumpText = document.getElementById("pumpText");
+    if (isPumping) {
+      btn.classList.add("running");
+      btn.textContent = remainingSec > 0 ? `■ DỪNG BƠM (${remainingSec}s)` : "■ DỪNG BƠM";
+      pumpText.textContent = "ĐANG CHẠY";
+      pumpText.classList.add("on");
     } else {
-      box.style.display = "none";
-      btn.textContent = "Mở rộng";
+      btn.classList.remove("running");
+      btn.textContent = `▶ TƯỚI CÂY (${selectedDuration}s)`;
+      pumpText.textContent = "ĐANG TẮT";
+      pumpText.classList.remove("on");
+    }
+  }
+
+  function startPumpState(sec) {
+    clearInterval(countdownTimer);
+    isPumping = true;
+    remainingSec = sec;
+    renderPumpUI();
+    if (sec > 0) {
+      countdownTimer = setInterval(() => {
+        remainingSec--;
+        if (remainingSec <= 0) {
+          stopPumpState();
+        } else {
+          renderPumpUI();
+        }
+      }, 1000);
+    }
+  }
+
+  function stopPumpState() {
+    clearInterval(countdownTimer);
+    isPumping = false;
+    remainingSec = 0;
+    renderPumpUI();
+  }
+
+  function togglePump() {
+    if (!isPumping) {
+      sendCommand({ pump: 1, duration: selectedDuration });
+      startPumpState(selectedDuration);
+    } else {
+      sendCommand({ pump: 0 });
+      stopPumpState();
     }
   }
 
@@ -601,36 +641,6 @@
     addLog(`Đã gửi lệnh: ${payload}`);
   }
 
-  function turnOnPump() {
-    sendCommand({ pump: 1, duration: selectedDuration });
-  }
-
-  function turnOffPump() {
-    sendCommand({ pump: 0 });
-  }
-
-  function setMode(isAuto) {
-    sendCommand({ action: "set_auto", value: isAuto });
-    updateModeUI(isAuto);
-  }
-
-  function updateModeUI(isAuto) {
-    const modeText = document.getElementById("modeText");
-    const btnAuto = document.getElementById("btnAuto");
-    const btnManual = document.getElementById("btnManual");
-    if (isAuto) {
-      modeText.textContent = "TỰ ĐỘNG";
-      modeText.className = "mode-auto-text";
-      btnAuto.classList.add("active-mode");
-      btnManual.classList.remove("active-mode");
-    } else {
-      modeText.textContent = "THỦ CÔNG";
-      modeText.className = "mode-manual-text";
-      btnManual.classList.add("active-mode");
-      btnAuto.classList.remove("active-mode");
-    }
-  }
-
   function updateDashboard(data) {
     const now = new Date().toLocaleTimeString("vi-VN", { hour12: false });
     document.getElementById("lastUpdate").textContent = now;
@@ -664,18 +674,11 @@
     });
 
     if (data.pump !== undefined) {
-      const pumpText = document.getElementById("pumpText");
       if (data.pump == 1 || data.pump === true) {
-        pumpText.textContent = "ĐANG CHẠY";
-        pumpText.className = "pump-on-text";
+        if (!isPumping) startPumpState(0);
       } else {
-        pumpText.textContent = "ĐANG TẮT";
-        pumpText.className = "pump-off-text";
+        if (isPumping) stopPumpState();
       }
-    }
-
-    if (data.auto !== undefined) {
-      updateModeUI(Boolean(data.auto));
     }
   }
 
