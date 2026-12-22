@@ -17,6 +17,7 @@
       --accent-green: #10b981;
       --accent-blue: #3b82f6;
       --accent-red: #ef4444;
+      --accent-amber: #f59e0b;
     }
 
     * {
@@ -123,6 +124,124 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .power-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .power-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .power-status-text {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent-amber);
+    }
+
+    .power-status-text.awake {
+      color: var(--accent-green);
+    }
+
+    .power-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 56px;
+      height: 32px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #263045;
+      border: 1px solid var(--border);
+      transition: 0.3s;
+      border-radius: 999px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 24px;
+      width: 24px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #cbd5e1;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--accent-green);
+      border-color: var(--accent-green);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(24px);
+      background-color: #ffffff;
+    }
+
+    /* Hàng nút đo độ ẩm thủ công */
+    .sensor-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .btn-sensor {
+      background: var(--bg-sub);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 10px 10px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-sensor:hover:not(:disabled) {
+      border-color: rgba(59, 130, 246, 0.5);
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    .btn-sensor:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-sensor.live-on {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: var(--accent-blue);
+      color: #93c5fd;
+    }
+
+    .btn-sensor:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     .sensor-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -137,11 +256,6 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-
-    .sensor-item:hover {
-      border-color: rgba(59, 130, 246, 0.4);
     }
 
     .plant-name {
@@ -193,7 +307,7 @@
       width: 0%;
       background: linear-gradient(90deg, #3b82f6, #10b981);
       border-radius: 999px;
-      transition: width 0.5s ease;
+      transition: width 0.35s ease;
     }
 
     .pump-state-badge {
@@ -253,7 +367,7 @@
       color: #fff;
       background: linear-gradient(135deg, #10b981, #059669);
       box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
-      transition: transform 0.1s ease, background 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.1s ease, background 0.2s ease, opacity 0.2s ease;
     }
 
     .btn-master:active {
@@ -265,12 +379,18 @@
       box-shadow: 0 4px 14px rgba(239, 68, 68, 0.3);
     }
 
+    .btn-master.sleeping {
+      background: #1e293b;
+      color: #64748b;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
     .log-wrap {
       background: rgba(17, 24, 39, 0.45);
       border: 1px solid rgba(255, 255, 255, 0.05);
       border-radius: 14px;
       padding: 11px 16px;
-      transition: all 0.2s ease;
     }
 
     .log-wrap.open {
@@ -301,12 +421,6 @@
       padding: 4px 10px;
       border-radius: 8px;
       cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .log-toggle:hover {
-      color: var(--text-main);
-      border-color: rgba(59, 130, 246, 0.4);
     }
 
     .log-box {
@@ -384,9 +498,28 @@
   </div>
 
   <div class="card">
+    <div class="power-row">
+      <div class="power-info">
+        <span class="card-title">Chế độ mạch ESP32</span>
+        <span id="powerStatusText" class="power-status-text">💤 Modem Sleep (Đang nghỉ)</span>
+        <span id="powerSubText" class="power-sub">Gạt công tắc bên phải để đánh thức mạch</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="wakeSwitch" onchange="toggleWake(this.checked)">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="card-header">
-      <span class="card-title">Độ ẩm đất thời gian thực</span>
-      <span id="lastUpdate" class="timestamp">--:--:--</span>
+      <span class="card-title">Độ ẩm đất 4 chậu</span>
+      <span id="lastUpdate" class="timestamp">Chưa đo</span>
+    </div>
+
+    <div class="sensor-actions">
+      <button id="readOnceBtn" class="btn-sensor" onclick="requestReadOnce()" disabled>🔄 Đo độ ẩm ngay</button>
+      <button id="liveBtn" class="btn-sensor" onclick="toggleLiveStream()" disabled>⏱️ Theo dõi 0.5s: TẮT</button>
     </div>
 
     <div class="sensor-grid">
@@ -398,7 +531,7 @@
         <div>
           <div class="moisture-row">
             <span id="val0" class="moisture-val">--%</span>
-            <span id="tag0" class="moisture-badge">Chờ dữ liệu</span>
+            <span id="tag0" class="moisture-badge">Đang ngủ</span>
           </div>
           <div class="progress-track"><div id="bar0" class="progress-fill"></div></div>
         </div>
@@ -412,7 +545,7 @@
         <div>
           <div class="moisture-row">
             <span id="val1" class="moisture-val">--%</span>
-            <span id="tag1" class="moisture-badge">Chờ dữ liệu</span>
+            <span id="tag1" class="moisture-badge">Đang ngủ</span>
           </div>
           <div class="progress-track"><div id="bar1" class="progress-fill"></div></div>
         </div>
@@ -426,7 +559,7 @@
         <div>
           <div class="moisture-row">
             <span id="val2" class="moisture-val">--%</span>
-            <span id="tag2" class="moisture-badge">Chờ dữ liệu</span>
+            <span id="tag2" class="moisture-badge">Đang ngủ</span>
           </div>
           <div class="progress-track"><div id="bar2" class="progress-fill"></div></div>
         </div>
@@ -440,7 +573,7 @@
         <div>
           <div class="moisture-row">
             <span id="val3" class="moisture-val">--%</span>
-            <span id="tag3" class="moisture-badge">Chờ dữ liệu</span>
+            <span id="tag3" class="moisture-badge">Đang ngủ</span>
           </div>
           <div class="progress-track"><div id="bar3" class="progress-fill"></div></div>
         </div>
@@ -462,7 +595,7 @@
       <button class="chip-btn" onclick="selectDuration(30, this)">30 giây</button>
     </div>
 
-    <button id="masterBtn" class="btn-master" onclick="togglePump()">▶ TƯỚI CÂY (10s)</button>
+    <button id="masterBtn" class="btn-master sleeping" onclick="togglePump()">💤 ĐÁNH THỨC MẠCH ĐỂ TƯỚI</button>
   </div>
 
   <div id="logWrap" class="log-wrap">
@@ -487,6 +620,8 @@
   let client = null;
   let selectedDuration = 10;
   let isPumping = false;
+  let isDeviceAwake = false;
+  let isLiveStream = false;
   let remainingSec = 0;
   let countdownTimer = null;
   let logCount = 0;
@@ -516,9 +651,92 @@
     btn.textContent = isOpen ? "Thu gọn" : "Mở nhật ký";
   }
 
+  function setSensorPlaceholders(labelText) {
+    for (let i = 0; i < 4; i++) {
+      document.getElementById(`val${i}`).textContent = "--%";
+      document.getElementById(`val${i}`).style.color = "var(--accent-blue)";
+      document.getElementById(`bar${i}`).style.width = "0%";
+      const tag = document.getElementById(`tag${i}`);
+      tag.textContent = labelText;
+      tag.style.color = "var(--text-muted)";
+    }
+  }
+
+  function renderSensorButtons() {
+    const readBtn = document.getElementById("readOnceBtn");
+    const liveBtn = document.getElementById("liveBtn");
+
+    readBtn.disabled = !isDeviceAwake;
+    liveBtn.disabled = !isDeviceAwake;
+
+    if (isLiveStream && isDeviceAwake) {
+      liveBtn.classList.add("live-on");
+      liveBtn.textContent = "⏱️ Theo dõi 0.5s: BẬT";
+    } else {
+      liveBtn.classList.remove("live-on");
+      liveBtn.textContent = "⏱️ Theo dõi 0.5s: TẮT";
+    }
+  }
+
+  function renderWakeUI() {
+    const sw = document.getElementById("wakeSwitch");
+    const statusText = document.getElementById("powerStatusText");
+    const subText = document.getElementById("powerSubText");
+
+    sw.checked = isDeviceAwake;
+    if (isDeviceAwake) {
+      statusText.textContent = "⚡ Mạch đang thức (Sẵn sàng)";
+      statusText.classList.add("awake");
+      subText.textContent = "Bấm 'Đo độ ẩm ngay' hoặc 'Tưới cây' bất cứ lúc nào";
+      if (document.getElementById("tag0").textContent === "Đang ngủ") {
+        setSensorPlaceholders("Bấm đo");
+      }
+    } else {
+      isLiveStream = false;
+      statusText.textContent = "💤 Modem Sleep (Đang nghỉ)";
+      statusText.classList.remove("awake");
+      subText.textContent = "Vẫn giữ Wi-Fi • Gạt công tắc để đánh thức";
+      setSensorPlaceholders("Đang ngủ");
+    }
+    renderSensorButtons();
+    renderPumpUI();
+  }
+
+  function toggleWake(checked) {
+    isDeviceAwake = checked;
+    if (!checked && isPumping) {
+      stopPumpState();
+    }
+    renderWakeUI();
+    sendCommand({ wake: checked ? 1 : 0 });
+  }
+
+  function requestReadOnce() {
+    if (!isDeviceAwake) return;
+    sendCommand({ read: 1 });
+  }
+
+  function toggleLiveStream() {
+    if (!isDeviceAwake) return;
+    isLiveStream = !isLiveStream;
+    renderSensorButtons();
+    sendCommand({ live: isLiveStream ? 1 : 0 });
+  }
+
   function renderPumpUI() {
     const btn = document.getElementById("masterBtn");
     const pumpText = document.getElementById("pumpText");
+
+    if (!isDeviceAwake) {
+      btn.classList.remove("running");
+      btn.classList.add("sleeping");
+      btn.textContent = "💤 ĐÁNH THỨC MẠCH ĐỂ TƯỚI";
+      pumpText.textContent = "CHẾ ĐỘ NGỦ";
+      pumpText.classList.remove("on");
+      return;
+    }
+
+    btn.classList.remove("sleeping");
     if (isPumping) {
       btn.classList.add("running");
       btn.textContent = remainingSec > 0 ? `■ DỪNG BƠM (${remainingSec}s)` : "■ DỪNG BƠM";
@@ -557,6 +775,10 @@
   }
 
   function togglePump() {
+    if (!isDeviceAwake) {
+      addLog("Mạch đang ngủ — hãy gạt công tắc đánh thức trước!");
+      return;
+    }
     if (!isPumping) {
       sendCommand({ pump: 1, duration: selectedDuration });
       startPumpState(selectedDuration);
@@ -642,15 +864,22 @@
   }
 
   function updateDashboard(data) {
-    const now = new Date().toLocaleTimeString("vi-VN", { hour12: false });
-    document.getElementById("lastUpdate").textContent = now;
+    if (data.awake !== undefined) {
+      isDeviceAwake = (data.awake == 1 || data.awake === true);
+    }
+    if (data.live !== undefined) {
+      isLiveStream = (data.live == 1 || data.live === true);
+    }
+    renderWakeUI();
 
     const vals = Array.isArray(data.moisture)
       ? data.moisture
       : [data.m0, data.m1, data.m2, data.m3];
 
+    let hasMoisture = false;
     vals.forEach((v, idx) => {
       if (v !== undefined && v !== null) {
+        hasMoisture = true;
         const pct = Math.max(0, Math.min(100, Math.round(v)));
         document.getElementById(`val${idx}`).textContent = pct + "%";
         document.getElementById(`bar${idx}`).style.width = pct + "%";
@@ -673,6 +902,11 @@
       }
     });
 
+    if (hasMoisture) {
+      const now = new Date().toLocaleTimeString("vi-VN", { hour12: false });
+      document.getElementById("lastUpdate").textContent = "Đo lúc " + now;
+    }
+
     if (data.pump !== undefined) {
       if (data.pump == 1 || data.pump === true) {
         if (!isPumping) startPumpState(0);
@@ -683,6 +917,7 @@
   }
 
   window.addEventListener("DOMContentLoaded", () => {
+    renderWakeUI();
     const savedPass = DEFAULT_CONFIG.password || localStorage.getItem("emqx_pass_huydung06");
     if (savedPass) {
       connectMQTT(savedPass);
