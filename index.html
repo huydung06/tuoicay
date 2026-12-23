@@ -81,6 +81,12 @@
       transition: all 0.3s ease;
     }
 
+    .status-pill.warning {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
     .status-pill.connected {
       background: rgba(16, 185, 129, 0.15);
       color: #6ee7b7;
@@ -147,6 +153,10 @@
       color: var(--accent-green);
     }
 
+    .power-status-text.offline {
+      color: var(--accent-red);
+    }
+
     .power-sub {
       font-size: 12px;
       color: var(--text-muted);
@@ -198,7 +208,11 @@
       background-color: #ffffff;
     }
 
-    /* Hàng nút đo độ ẩm thủ công */
+    input:disabled + .slider {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     .sensor-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -514,7 +528,7 @@
   <div class="card">
     <div class="card-header">
       <span class="card-title">Độ ẩm đất 4 chậu</span>
-      <span id="lastUpdate" class="timestamp">Chưa đo</span>
+      <span id="lastUpdate" class="timestamp">Chưa gắn cảm biến</span>
     </div>
 
     <div class="sensor-actions">
@@ -531,7 +545,7 @@
         <div>
           <div class="moisture-row">
             <span id="val0" class="moisture-val">--%</span>
-            <span id="tag0" class="moisture-badge">Đang ngủ</span>
+            <span id="tag0" class="moisture-badge">Chưa có dữ liệu</span>
           </div>
           <div class="progress-track"><div id="bar0" class="progress-fill"></div></div>
         </div>
@@ -545,7 +559,7 @@
         <div>
           <div class="moisture-row">
             <span id="val1" class="moisture-val">--%</span>
-            <span id="tag1" class="moisture-badge">Đang ngủ</span>
+            <span id="tag1" class="moisture-badge">Chưa có dữ liệu</span>
           </div>
           <div class="progress-track"><div id="bar1" class="progress-fill"></div></div>
         </div>
@@ -559,7 +573,7 @@
         <div>
           <div class="moisture-row">
             <span id="val2" class="moisture-val">--%</span>
-            <span id="tag2" class="moisture-badge">Đang ngủ</span>
+            <span id="tag2" class="moisture-badge">Chưa có dữ liệu</span>
           </div>
           <div class="progress-track"><div id="bar2" class="progress-fill"></div></div>
         </div>
@@ -573,7 +587,7 @@
         <div>
           <div class="moisture-row">
             <span id="val3" class="moisture-val">--%</span>
-            <span id="tag3" class="moisture-badge">Đang ngủ</span>
+            <span id="tag3" class="moisture-badge">Chưa có dữ liệu</span>
           </div>
           <div class="progress-track"><div id="bar3" class="progress-fill"></div></div>
         </div>
@@ -618,12 +632,15 @@
   };
 
   let client = null;
+  let isBrokerConnected = false;
+  let isDeviceOnline = false;
   let selectedDuration = 10;
   let isPumping = false;
   let isDeviceAwake = false;
   let isLiveStream = false;
   let remainingSec = 0;
   let countdownTimer = null;
+  let wakeRetryTimer = null;
   let logCount = 0;
 
   function addLog(msg) {
@@ -651,25 +668,14 @@
     btn.textContent = isOpen ? "Thu gọn" : "Mở nhật ký";
   }
 
-  function setSensorPlaceholders(labelText) {
-    for (let i = 0; i < 4; i++) {
-      document.getElementById(`val${i}`).textContent = "--%";
-      document.getElementById(`val${i}`).style.color = "var(--accent-blue)";
-      document.getElementById(`bar${i}`).style.width = "0%";
-      const tag = document.getElementById(`tag${i}`);
-      tag.textContent = labelText;
-      tag.style.color = "var(--text-muted)";
-    }
-  }
-
   function renderSensorButtons() {
     const readBtn = document.getElementById("readOnceBtn");
     const liveBtn = document.getElementById("liveBtn");
 
-    readBtn.disabled = !isDeviceAwake;
-    liveBtn.disabled = !isDeviceAwake;
+    readBtn.disabled = !(isDeviceOnline && isDeviceAwake);
+    liveBtn.disabled = !(isDeviceOnline && isDeviceAwake);
 
-    if (isLiveStream && isDeviceAwake) {
+    if (isLiveStream && isDeviceAwake && isDeviceOnline) {
       liveBtn.classList.add("live-on");
       liveBtn.textContent = "⏱️ Theo dõi 0.5s: BẬT";
     } else {
@@ -678,46 +684,96 @@
     }
   }
 
+  function updateTopStatusBadge() {
+    const pill = document.getElementById("connStatus");
+    const label = document.getElementById("connText");
+    pill.classList.remove("connected", "warning");
+
+    if (!isBrokerConnected) {
+      label.textContent = "Mất kết nối EMQX";
+      return;
+    }
+
+    if (isDeviceOnline) {
+      pill.classList.add("connected");
+      label.textContent = "ESP32 Online";
+    } else {
+      pill.classList.add("warning");
+      label.textContent = "ESP32 Offline";
+    }
+  }
+
   function renderWakeUI() {
     const sw = document.getElementById("wakeSwitch");
     const statusText = document.getElementById("powerStatusText");
     const subText = document.getElementById("powerSubText");
 
+    statusText.classList.remove("awake", "offline");
+    sw.disabled = !isDeviceOnline;
+
+    if (!isDeviceOnline) {
+      sw.checked = false;
+      statusText.textContent = "⚠️ ESP32 đang Offline";
+      statusText.classList.add("offline");
+      subText.textContent = "Kiểm tra nguồn điện 12V/5V hoặc Wi-Fi của mạch";
+      renderSensorButtons();
+      renderPumpUI();
+      return;
+    }
+
     sw.checked = isDeviceAwake;
     if (isDeviceAwake) {
       statusText.textContent = "⚡ Mạch đang thức (Sẵn sàng)";
       statusText.classList.add("awake");
-      subText.textContent = "Bấm 'Đo độ ẩm ngay' hoặc 'Tưới cây' bất cứ lúc nào";
-      if (document.getElementById("tag0").textContent === "Đang ngủ") {
-        setSensorPlaceholders("Bấm đo");
-      }
+      subText.textContent = "Wi-Fi tốc độ cao • Bấm tưới phản hồi tức thì";
     } else {
       isLiveStream = false;
       statusText.textContent = "💤 Modem Sleep (Đang nghỉ)";
-      statusText.classList.remove("awake");
-      subText.textContent = "Vẫn giữ Wi-Fi • Gạt công tắc để đánh thức";
-      setSensorPlaceholders("Đang ngủ");
+      subText.textContent = "Đang tiết kiệm điện • Gạt công tắc để đánh thức";
     }
     renderSensorButtons();
     renderPumpUI();
   }
 
   function toggleWake(checked) {
+    if (!isDeviceOnline) {
+      addLog("ESP32 đang Offline, không thể gửi lệnh!");
+      renderWakeUI();
+      return;
+    }
+
+    clearInterval(wakeRetryTimer);
     isDeviceAwake = checked;
+
     if (!checked && isPumping) {
       stopPumpState();
     }
+
     renderWakeUI();
     sendCommand({ wake: checked ? 1 : 0 });
+
+    // Nếu đang đánh thức mạch từ chế độ ngủ, tự gửi lại tối đa 3 lần nếu mạch chưa phản hồi awake=1
+    if (checked) {
+      let attempts = 0;
+      wakeRetryTimer = setInterval(() => {
+        attempts++;
+        if (attempts >= 3 || !isDeviceAwake) {
+          clearInterval(wakeRetryTimer);
+          return;
+        }
+        addLog(`Gửi lại lệnh đánh thức (lần ${attempts + 1})...`);
+        sendCommand({ wake: 1 });
+      }, 1500);
+    }
   }
 
   function requestReadOnce() {
-    if (!isDeviceAwake) return;
+    if (!isDeviceOnline || !isDeviceAwake) return;
     sendCommand({ read: 1 });
   }
 
   function toggleLiveStream() {
-    if (!isDeviceAwake) return;
+    if (!isDeviceOnline || !isDeviceAwake) return;
     isLiveStream = !isLiveStream;
     renderSensorButtons();
     sendCommand({ live: isLiveStream ? 1 : 0 });
@@ -726,6 +782,15 @@
   function renderPumpUI() {
     const btn = document.getElementById("masterBtn");
     const pumpText = document.getElementById("pumpText");
+
+    if (!isDeviceOnline) {
+      btn.classList.remove("running");
+      btn.classList.add("sleeping");
+      btn.textContent = "⚠️ ESP32 ĐANG OFFLINE";
+      pumpText.textContent = "MẤT KẾT NỐI";
+      pumpText.classList.remove("on");
+      return;
+    }
 
     if (!isDeviceAwake) {
       btn.classList.remove("running");
@@ -775,6 +840,10 @@
   }
 
   function togglePump() {
+    if (!isDeviceOnline) {
+      addLog("ESP32 đang Offline!");
+      return;
+    }
     if (!isDeviceAwake) {
       addLog("Mạch đang ngủ — hãy gạt công tắc đánh thức trước!");
       return;
@@ -785,17 +854,6 @@
     } else {
       sendCommand({ pump: 0 });
       stopPumpState();
-    }
-  }
-
-  function setConnUI(connected, text) {
-    const pill = document.getElementById("connStatus");
-    const label = document.getElementById("connText");
-    label.textContent = text;
-    if (connected) {
-      pill.classList.add("connected");
-    } else {
-      pill.classList.remove("connected");
     }
   }
 
@@ -815,7 +873,9 @@
     const url = `wss://${DEFAULT_CONFIG.host}:${DEFAULT_CONFIG.port}/mqtt`;
     const clientId = "web_" + Math.random().toString(16).substr(2, 6);
 
-    setConnUI(false, "Đang kết nối...");
+    isBrokerConnected = false;
+    updateTopStatusBadge();
+    document.getElementById("connText").textContent = "Đang kết nối...";
     addLog(`Đang kết nối tới ${DEFAULT_CONFIG.host}...`);
 
     client = mqtt.connect(url, {
@@ -827,7 +887,8 @@
     });
 
     client.on("connect", () => {
-      setConnUI(true, "Đã kết nối EMQX");
+      isBrokerConnected = true;
+      updateTopStatusBadge();
       addLog("Kết nối EMQX Cloud thành công!");
       client.subscribe(DEFAULT_CONFIG.topicSub, (err) => {
         if (!err) addLog(`Đã lắng nghe topic: ${DEFAULT_CONFIG.topicSub}`);
@@ -844,12 +905,14 @@
     });
 
     client.on("error", (err) => {
-      setConnUI(false, "Lỗi kết nối");
+      isBrokerConnected = false;
+      updateTopStatusBadge();
       addLog("Lỗi MQTT: " + err.message);
     });
 
     client.on("close", () => {
-      setConnUI(false, "Mất kết nối");
+      isBrokerConnected = false;
+      updateTopStatusBadge();
     });
   }
 
@@ -864,12 +927,35 @@
   }
 
   function updateDashboard(data) {
-    if (data.awake !== undefined) {
-      isDeviceAwake = (data.awake == 1 || data.awake === true);
+    if (data.online !== undefined) {
+      isDeviceOnline = (data.online == 1 || data.online === true);
+    } else {
+      isDeviceOnline = true;
     }
+    updateTopStatusBadge();
+
+    if (!isDeviceOnline) {
+      clearInterval(wakeRetryTimer);
+      isDeviceAwake = false;
+      isLiveStream = false;
+      stopPumpState();
+      renderWakeUI();
+      addLog("Cảnh báo: ESP32 vừa mất kết nối (Offline)!");
+      return;
+    }
+
+    if (data.awake !== undefined) {
+      const serverAwake = (data.awake == 1 || data.awake === true);
+      if (serverAwake) {
+        clearInterval(wakeRetryTimer); // Mạch đã xác nhận thức, dừng gửi lặp
+      }
+      isDeviceAwake = serverAwake;
+    }
+
     if (data.live !== undefined) {
       isLiveStream = (data.live == 1 || data.live === true);
     }
+
     renderWakeUI();
 
     const vals = Array.isArray(data.moisture)
@@ -922,7 +1008,7 @@
     if (savedPass) {
       connectMQTT(savedPass);
     } else {
-      setConnUI(false, "Chờ mật khẩu");
+      document.getElementById("connText").textContent = "Chờ mật khẩu";
       document.getElementById("passCard").style.display = "block";
     }
   });
