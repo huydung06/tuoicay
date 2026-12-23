@@ -752,7 +752,6 @@
     renderWakeUI();
     sendCommand({ wake: checked ? 1 : 0 });
 
-    // Nếu đang đánh thức mạch từ chế độ ngủ, tự gửi lại tối đa 3 lần nếu mạch chưa phản hồi awake=1
     if (checked) {
       let attempts = 0;
       wakeRetryTimer = setInterval(() => {
@@ -922,7 +921,7 @@
       return;
     }
     const payload = JSON.stringify(obj);
-    client.publish(DEFAULT_CONFIG.topicPub, payload);
+    client.publish(DEFAULT_CONFIG.topicPub, payload, { retain: false });
     addLog(`Đã gửi lệnh: ${payload}`);
   }
 
@@ -947,7 +946,7 @@
     if (data.awake !== undefined) {
       const serverAwake = (data.awake == 1 || data.awake === true);
       if (serverAwake) {
-        clearInterval(wakeRetryTimer); // Mạch đã xác nhận thức, dừng gửi lặp
+        clearInterval(wakeRetryTimer);
       }
       isDeviceAwake = serverAwake;
     }
